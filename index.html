@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Nếp & Cap" />
+  <title>Nếp & CapMoney - Sổ Chi Tiêu</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    :root {
+      --bg: #f2f2f7; --card: #ffffff; --text: #1c1c1e; --muted: #8e8e93;
+      --border: #e5e5ea; --primary: #007aff; --primary-soft: rgba(0,122,255,.12);
+      --green: #34c759; --red: #ff3b30; --orange: #ff9500; --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.4;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+    .container { max-width: 520px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px 16px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .app-title { font-size: 21px; font-weight: 700; letter-spacing: -.3px; }
+    .sub-badge { font-size: 11px; background: var(--primary-soft); color: var(--primary); padding: 2px 8px; border-radius: 99px; font-weight: 600; margin-left: 6px; }
+    .icon-btn {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+      font-size: 17px; cursor: pointer;
+    }
+    .month-bar {
+      display: flex; align-items: center; justify-content: space-between; background: var(--card);
+      border-radius: 14px; padding: 7px 10px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.04);
+    }
+    .month-btn { background: var(--bg); border: none; width: 32px; height: 32px; border-radius: 9px; font-size: 16px; font-weight: 600; cursor: pointer; }
+    .month-label { font-size: 15px; font-weight: 600; }
+
+    /* Summary Card (Nếp style) */
+    .summary-card {
+      background: linear-gradient(135deg, #1c1c1e 0%, #2c2c2e 100%);
+      color: #fff; border-radius: 20px; padding: 16px; margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,.12);
+    }
+    .sum-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .bal-label { font-size: 12px; color: rgba(255,255,255,.7); }
+    .bal-val { font-size: 26px; font-weight: 700; letter-spacing: -.4px; }
+    .cmp-badge { font-size: 11px; padding: 4px 8px; border-radius: 99px; background: rgba(255,255,255,.12); font-weight: 600; }
+    .sum-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .sum-box { background: rgba(255,255,255,.1); border-radius: 12px; padding: 8px 10px; }
+    .sum-box small { display: block; font-size: 11px; color: rgba(255,255,255,.72); }
+    .sum-box strong { font-size: 13px; }
+    .val-in { color: #5ce67e; } .val-out { color: #ff6961; }
+
+    .budget-wrap { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); }
+    .budget-top { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,.85); margin-bottom: 5px; }
+    .track { height: 7px; background: rgba(255,255,255,.15); border-radius: 99px; overflow: hidden; }
+    .fill { height: 100%; border-radius: 99px; transition: width .25s; }
+
+    /* Quick Action Bar (Nếp VietQR + CapMoney Photo) */
+    .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .qa-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 11px 12px; font-size: 14px; font-weight: 600; color: var(--text);
+      cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.04);
+    }
+    .qa-btn.qr { background: #1c1c1e; color: #fff; border-color: #1c1c1e; }
+    .qa-btn:active { transform: scale(.98); }
+
+    /* Tabs & Filter */
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #e5e5ea; padding: 3px; border-radius: 12px; margin-bottom: 12px; }
+    .tab-btn { border: none; background: transparent; padding: 8px; font-size: 14px; font-weight: 600; color: var(--muted); border-radius: 9px; cursor: pointer; }
+    .tab-btn.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .search-input {
+      width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 12px; font-size: 15px; outline: none; margin-bottom: 8px;
+    }
+    .pills { display: flex; gap: 6px; margin-bottom: 12px; }
+    .pill { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+    .pill.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+
+    /* List & CapMoney Photo Sticker */
+    .date-group { margin-bottom: 14px; }
+    .date-header { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 4px 6px; }
+    .card-list { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+    .tx-item { display: flex; align-items: center; gap: 11px; padding: 11px 13px; border-bottom: 1px solid var(--border); cursor: pointer; }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-icon {
+      width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center;
+      justify-content: center; font-size: 20px; flex-shrink: 0; background: var(--bg); position: relative; overflow: hidden;
+    }
+    .tx-sticker {
+      width: 44px; height: 44px; object-fit: cover; border-radius: 12px; border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,.16); transform: rotate(-2deg);
+    }
+    .tx-info { flex: 1; min-width: 0; }
+    .tx-cat { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+    .qr-tag { font-size: 10px; background: #e8f5e9; color: #2e7d32; padding: 1px 5px; border-radius: 5px; font-weight: 700; }
+    .tx-note { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tx-amt { font-size: 15px; font-weight: 600; white-space: nowrap; }
+    .tx-amt.expense { color: var(--red); } .tx-amt.income { color: var(--green); }
+
+    .stat-card { background: var(--card); border-radius: var(--radius); padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+    .stat-row { margin-bottom: 12px; } .stat-row:last-child { margin-bottom: 0; }
+    .stat-top { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; margin-bottom: 5px; }
+    .stat-bg { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .stat-fill { height: 100%; background: var(--primary); border-radius: 99px; }
+    .empty { text-align: center; padding: 34px 16px; color: var(--muted); background: var(--card); border-radius: var(--radius); font-size: 14px; }
+
+    /* FAB */
+    .fab-wrap { position: fixed; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; z-index: 20; }
+    .fab { pointer-events: auto; background: var(--primary); color: #fff; border: none; border-radius: 99px; padding: 13px 26px; font-size: 16px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,122,255,.35); cursor: pointer; }
+
+    /* Modals */
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none;
+      align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .backdrop.show { display: flex; }
+    .sheet {
+      background: var(--card); width: 100%; max-width: 520px; border-radius: 22px 22px 0 0;
+      padding: 16px 16px calc(22px + env(safe-area-inset-bottom)); max-height: 92vh; overflow-y: auto;
+    }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .sheet-title { font-size: 18px; font-weight: 700; }
+    .close-btn { background: var(--bg); border: none; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+    .field { margin-bottom: 12px; }
+    .label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .input, select {
+      width: 100%; background: var(--bg); border: 1px solid transparent; border-radius: 12px;
+      padding: 11px 12px; font-size: 16px; outline: none;
+    }
+    .input:focus { background: #fff; border-color: var(--primary); }
+    .quick-amts { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .q-amt { background: var(--bg); border: none; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .cat-btn {
+      background: var(--bg); border: 2px solid transparent; border-radius: 12px; padding: 8px 4px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; cursor: pointer;
+    }
+    .cat-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .btn { width: 100%; border: none; border-radius: 13px; padding: 13px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-dark { background: #1c1c1e; color: #fff; }
+    .btn-outline { background: var(--bg); color: var(--text); }
+    .btn-danger { background: rgba(255,59,48,.12); color: var(--red); margin-top: 8px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* Photo box */
+    .photo-box {
+      border: 1.5px dashed var(--border); border-radius: 14px; padding: 10px; text-align: center; background: #fafafa;
+    }
+    .photo-preview { max-width: 100%; max-height: 180px; border-radius: 10px; margin-bottom: 8px; display: none; }
+    .ocr-status { font-size: 12px; color: var(--primary); margin-top: 6px; font-weight: 500; }
+
+    /* QR Scanner */
+    .qr-video-wrap { position: relative; width: 100%; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 1 / 1; margin-bottom: 10px; }
+    #qrVideo { width: 100%; height: 100%; object-fit: cover; }
+    .qr-frame { position: absolute; inset: 18%; border: 2.5px solid #5ce67e; border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); pointer-events: none; }
+    .bank-box { background: var(--bg); border-radius: 14px; padding: 12px; margin-bottom: 12px; font-size: 14px; }
+    .bank-box div { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .copy-mini { background: #fff; border: 1px solid var(--border); border-radius: 7px; padding: 2px 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+    /* Image Lightbox */
+    .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; z-index: 90; padding: 20px; }
+    .lightbox.show { display: flex; }
+    .lightbox img { max-width: 100%; max-height: 85vh; border-radius: 12px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div><span class="app-title">Nếp & Cap</span><span class="sub-badge">Offline Riêng Tư</span></div>
+    <button class="icon-btn" id="btnSettings" title="Cài đặt">⚙️</button>
+  </div>
+
+  <div class="month-bar">
+    <button class="month-btn" id="prevMonth">‹</button>
+    <div class="month-label" id="monthLabel">Tháng --/----</div>
+    <button class="month-btn" id="nextMonth">›</button>
+  </div>
+
+  <!-- Summary Card kiểu Nếp -->
+  <div class="summary-card">
+    <div class="sum-top">
+      <div>
+        <div class="bal-label">Số tiền còn lại (Thu - Chi)</div>
+        <div class="bal-val" id="balVal">0đ</div>
+      </div>
+      <div class="cmp-badge" id="cmpBadge">Chưa có tháng trước</div>
+    </div>
+    <div class="sum-grid">
+      <div class="sum-box"><small>Tổng thu</small><strong class="val-in" id="inVal">0đ</strong></div>
+      <div class="sum-box"><small>Đã chi</small><strong class="val-out" id="outVal">0đ</strong></div>
+      <div class="sum-box"><small>TB / ngày</small><strong id="avgVal">0đ</strong></div>
+    </div>
+    <div class="budget-wrap" id="budgetWrap" style="display:none;">
+      <div class="budget-top"><span id="budgetText">Ngân sách</span><span id="budgetPct">0%</span></div>
+      <div class="track"><div class="fill" id="budgetFill"></div></div>
+    </div>
+  </div>
+
+  <!-- Quick Actions: Nếp (VietQR) + CapMoney (Chụp hóa đơn) -->
+  <div class="quick-actions">
+    <button class="qa-btn qr" id="btnOpenQR">📷 Quét VietQR</button>
+    <button class="qa-btn" id="btnQuickPhoto">🧾 Chụp Hóa Đơn</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="history">Lịch sử</button>
+    <button class="tab-btn" data-tab="stats">Thống kê</button>
+  </div>
+
+  <div id="historyView">
+    <input class="search-input" id="searchInput" type="search" placeholder="Tìm ghi chú, người nhận, số tiền..." />
+    <div class="pills">
+      <button class="pill active" data-filter="all">Tất cả</button>
+      <button class="pill" data-filter="expense">Khoản chi</button>
+      <button class="pill" data-filter="income">Khoản thu</button>
+    </div>
+    <div id="txContainer"></div>
+  </div>
+
+  <div id="statsView" style="display:none;">
+    <div class="stat-card" id="statsContainer"></div>
+  </div>
+</div>
+
+<div class="fab-wrap"><button class="fab" id="btnAdd">+ Ghi thu / chi</button></div>
+
+<!-- Modal Ghi / Sửa Giao Dịch (Tích hợp CapMoney Photo + OCR) -->
+<div class="backdrop" id="txModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title" id="txModalTitle">Ghi giao dịch mới</div>
+      <button class="close-btn" onclick="closeModal('txModal')">✕</button>
+    </div>
+
+    <div class="tabs" style="margin-bottom:12px;">
+      <button class="tab-btn active" id="typeExpense" type="button">Khoản chi</button>
+      <button class="tab-btn" id="typeIncome" type="button">Khoản thu</button>
+    </div>
+
+    <!-- CapMoney Photo Sticker + OCR -->
+    <div class="field">
+      <span class="label">Ảnh hóa đơn / Sticker (CapMoney)</span>
+      <div class="photo-box">
+        <img id="photoPreview" class="photo-preview" alt="Hóa đơn" />
+        <input type="file" id="receiptInput" accept="image/*" style="display:none;" />
+        <div class="row-2">
+          <button type="button" class="btn btn-outline" id="btnPickPhoto">📸 Chọn / Chụp ảnh</button>
+          <button type="button" class="btn btn-outline" id="btnOCR" disabled>🔍 Đọc số tiền</button>
+        </div>
+        <button type="button" class="q-amt" id="btnRemovePhoto" style="display:none;margin-top:6px;color:var(--red);">Xoá ảnh</button>
+        <div class="ocr-status" id="ocrStatus"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">Số tiền (VNĐ)</span>
+      <input class="input" id="inpAmount" type="number" inputmode="numeric" placeholder="Ví dụ: 55000" />
+      <div class="quick-amts">
+        <button type="button" class="q-amt" onclick="addAmt(10000)">+10k</button>
+        <button type="button" class="q-amt" onclick="addAmt(50000)">+50k</button>
+        <button type="button" class="q-amt" onclick="addAmt(100000)">+100k</button>
+        <button type="button" class="q-amt" onclick="addAmt(500000)">+500k</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">Danh mục</span>
+      <div class="cat-grid" id="catGrid"></div>
+    </div>
+
+    <div class="row-2">
+      <div class="field"><span class="label">Ngày</span><input class="input" id="inpDate" type="date" /></div>
+      <div class="field"><span class="label">Ghi chú</span><input class="input" id="inpNote" type="text" placeholder="Cà phê, ăn trưa..." /></div>
+    </div>
+
+    <!-- VietQR Pay Section nếu giao dịch đến từ quét QR -->
+    <div class="bank-box" id="qrPayBox" style="display:none;">
+      <div><strong>Chuyển khoản VietQR</strong><span id="qrBankLabel"></span></div>
+      <div><span>Số TK: <strong id="qrAccLabel"></strong></span><button type="button" class="copy-mini" onclick="copyText(qrData.acc)">Copy STK</button></div>
+      <div style="margin-top:8px;">
+        <select id="myBankApp" class="input" style="padding:8px;">
+          <option value="mb">Mở app MB Bank</option>
+          <option value="vcb">Mở app Vietcombank</option>
+          <option value="tcb">Mở app Techcombank</option>
+          <option value="icb">Mở app VietinBank</option>
+          <option value="bidv">Mở app BIDV</option>
+          <option value="acb">Mở app ACB</option>
+          <option value="tpb">Mở app TPBank</option>
+          <option value="vpb">Mở app VPBank</option>
+          <option value="cake">Mở app Cake</option>
+          <option value="timo">Mở app Timo</option>
+          <option value="vib">Mở app VIB</option>
+          <option value="msb">Mở app MSB</option>
+          <option value="ocb">Mở app OCB</option>
+        </select>
+      </div>
+    </div>
+
+    <button type="button" class="btn btn-primary" id="btnSaveTx">Lưu giao dịch</button>
+    <button type="button" class="btn btn-dark" id="btnSaveAndPay" style="display:none;margin-top:8px;">Lưu sổ & Mở App Ngân Hàng ↗</button>
+    <button type="button" class="btn btn-danger" id="btnDeleteTx" style="display:none;">Xoá giao dịch</button>
+  </div>
+</div>
+
+<!-- Modal Quét VietQR (Chế độ Nếp) -->
+<div class="backdrop" id="qrModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">Quét VietQR (Nếp Mode)</div>
+      <button class="close-btn" onclick="closeQR()">✕</button>
+    </div>
+    <div class="qr-video-wrap">
+      <video id="qrVideo" playsinline muted></video>
+      <div class="qr-frame"></div>
+    </div>
+    <p id="qrStatus" style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:10px;">Đưa mã VietQR vào khung hoặc chọn ảnh từ thư viện</p>
+    <input type="file" id="qrFileInput" accept="image/*" style="display:none;" />
+    <button type="button" class="btn btn-outline" onclick="document.getElementById('qrFileInput').click()">🖼️ Chọn ảnh mã QR từ máy</button>
+  </div>
+</div>
+
+<!-- Modal Cài Đặt -->
+<div class="backdrop" id="settingsModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">Cài đặt & Sao lưu</div>
+      <button class="close-btn" onclick="closeModal('settingsModal')">✕</button>
+    </div>
+    <div class="field">
+      <span class="label">Ngân sách chi tiêu tối đa / tháng (VNĐ)</span>
+      <input class="input" id="inpBudget" type="number" inputmode="numeric" placeholder="Ví dụ: 8000000" />
+    </div>
+    <button type="button" class="btn btn-primary" id="btnSaveBudget" style="margin-bottom:10px;">Lưu ngân sách</button>
+    <div class="row-2" style="margin-bottom:10px;">
+      <button type="button" class="btn btn-outline" id="btnExportCSV">📊 Xuất Excel (CSV)</button>
+      <button type="button" class="btn btn-outline" id="btnBackupJSON">💾 Sao lưu JSON</button>
+    </div>
+    <input type="file" id="restoreInput" accept=".json" style="display:none;" />
+    <button type="button" class="btn btn-outline" onclick="document.getElementById('restoreInput').click()">📥 Khôi phục từ JSON</button>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('show')">
+  <img id="lightboxImg" alt="Xem ảnh hóa đơn" />
+</div>
+
+<script>
+const CATS = {
+  expense: [
+    { id: 'food', name: 'Ăn uống', icon: '🍜' },
+    { id: 'coffee', name: 'Cà phê', icon: '☕' },
+    { id: 'move', name: 'Di chuyển', icon: '🛵' },
+    { id: 'shop', name: 'Mua sắm', icon: '🛍️' },
+    { id: 'bill', name: 'Hóa đơn', icon: '🧾' },
+    { id: 'home', name: 'Nhà cửa', icon: '🏠' },
+    { id: 'health', name: 'Sức khỏe', icon: '💊' },
+    { id: 'other', name: 'Khác', icon: '📌' }
+  ],
+  income: [
+    { id: 'salary', name: 'Lương', icon: '💰' },
+    { id: 'bonus', name: 'Thưởng', icon: '🎁' },
+    { id: 'side', name: 'Thu phụ', icon: '📈' },
+    { id: 'other_in', name: 'Khác', icon: '✨' }
+  ]
+};
+
+const BANKS = {
+  '970422': ['MB Bank', 'mb'], '970436': ['Vietcombank', 'vcb'], '970407': ['Techcombank', 'tcb'],
+  '970415': ['VietinBank', 'icb'], '970418': ['BIDV', 'bidv'], '970416': ['ACB', 'acb'],
+  '970423': ['TPBank', 'tpb'], '970432': ['VPBank', 'vpb'], '970403': ['Sacombank', 'stb'],
+  '970441': ['VIB', 'vib'], '970448': ['OCB', 'ocb'], '970426': ['MSB', 'msb'],
+  '970454': ['Timo/BVBank', 'timo'], '546034': ['Cake', 'cake'], '970437': ['HDBank', 'hdb'],
+  '970405': ['Agribank', 'vba'], '970443': ['SHB', 'shb'], '970431': ['Eximbank', 'eib']
+};
+
+let txs = JSON.parse(localStorage.getItem('nepcap_txs') || '[]');
+let budget = Number(localStorage.getItem('nepcap_budget') || 0);
+let curDate = new Date();
+let activeTab = 'history', filterType = 'all', editId = null, curType = 'expense', curCat = 'food';
+let curPhotoData = null, qrData = null, qrStream = null, qrRaf = null, db = null;
+
+// IndexedDB cho ảnh hóa đơn (CapMoney)
+const reqDB = indexedDB.open('nepcap_photos_db', 1);
+reqDB.onupgradeneeded = e => e.target.result.createObjectStore('photos');
+reqDB.onsuccess = e => { db = e.target.result; render(); };
+
+function savePhotoDB(id, dataUrl) {
+  if (!db) return;
+  const tr = db.transaction('photos', 'readwrite');
+  dataUrl ? tr.objectStore('photos').put(dataUrl, id) : tr.objectStore('photos').delete(id);
+}
+function getPhotoDB(id, cb) {
+  if (!db) return cb(null);
+  const r = db.transaction('photos', 'readonly').objectStore('photos').get(id);
+  r.onsuccess = () => cb(r.result || null);
+}
+
+const fmt = n => new Intl.NumberFormat('vi-VN').format(Math.round(n)) + 'đ';
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const ymStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+function saveStorage() { localStorage.setItem('nepcap_txs', JSON.stringify(txs)); }
+
+function render() {
+  const ym = ymStr(curDate);
+  document.getElementById('monthLabel').textContent = `Tháng ${curDate.getMonth() + 1}/${curDate.getFullYear()}`;
+
+  const mTxs = txs.filter(t => t.date.startsWith(ym));
+  const inc = mTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const exp = mTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  const bal = inc - exp;
+
+  // Trung bình ngày (kiểu Nếp)
+  const now = new Date();
+  const daysPassed = ym === ymStr(now) ? now.getDate() : new Date(curDate.getFullYear(), curDate.getMonth() + 1, 0).getDate();
+  document.getElementById('balVal').textContent = fmt(bal);
+  document.getElementById('inVal').textContent = '+' + fmt(inc);
+  document.getElementById('outVal').textContent = '-' + fmt(exp);
+  document.getElementById('avgVal').textContent = fmt(exp / Math.max(1, daysPassed));
+
+  // So sánh tháng trước (kiểu Nếp)
+  const prevD = new Date(curDate.getFullYear(), curDate.getMonth() - 1, 1);
+  const prevExp = txs.filter(t => t.date.startsWith(ymStr(prevD)) && t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  const cmpEl = document.getElementById('cmpBadge');
+  if (prevExp > 0) {
+    const diff = Math.round(((exp - prevExp) / prevExp) * 100);
+    cmpEl.textContent = diff > 0 ? `▲ +${diff}% vs tháng trước` : `▼ ${diff}% vs tháng trước`;
+    cmpEl.style.color = diff > 0 ? '#ff6961' : '#5ce67e';
+  } else {
+    cmpEl.textContent = 'Tháng đầu ghi sổ'; cmpEl.style.color = '#fff';
+  }
+
+  // Ngân sách
+  const bWrap = document.getElementById('budgetWrap');
+  if (budget > 0) {
+    bWrap.style.display = 'block';
+    const pct = Math.min(100, Math.round((exp / budget) * 100));
+    document.getElementById('budgetText').textContent = `Ngân sách: ${fmt(exp)} / ${fmt(budget)}`;
+    document.getElementById('budgetPct').textContent = Math.round((exp / budget) * 100) + '%';
+    const fill = document.getElementById('budgetFill');
+    fill.style.width = pct + '%';
+    fill.style.background = pct >= 90 ? '#ff3b30' : pct >= 70 ? '#ff9500' : '#34c759';
+  } else bWrap.style.display = 'none';
+
+  // List
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const filtered = mTxs.filter(t => (filterType === 'all' || t.type === filterType) &&
+    (!q || (t.note || '').toLowerCase().includes(q) || String(t.amount).includes(q) || getCat(t.type, t.cat).name.toLowerCase().includes(q))
+  ).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+  const txCont = document.getElementById('txContainer');
+  if (!filtered.length) {
+    txCont.innerHTML = '<div class="empty">Chưa có giao dịch nào.<br>Thử bấm <b>Quét VietQR</b> hoặc <b>Chụp Hóa Đơn</b> nhé!</div>';
+  } else {
+    const groups = {};
+    filtered.forEach(t => (groups[t.date] = groups[t.date] || []).push(t));
+    txCont.innerHTML = Object.keys(groups).map(d => {
+      const dayOut = groups[d].filter(x => x.type === 'expense').reduce((s, x) => s + x.amount, 0);
+      const [y, m, dd] = d.split('-');
+      const rows = groups[d].map(t => {
+        const c = getCat(t.type, t.cat);
+        return `<div class="tx-item" onclick="openEdit(${t.id})">
+          <div class="tx-icon" id="icon-${t.id}">${c.icon}</div>
+          <div class="tx-info">
+            <div class="tx-cat">${c.name} ${t.isQR ? '<span class="qr-tag">VietQR</span>' : ''}</div>
+            <div class="tx-note">${t.note || 'Không ghi chú'}</div>
+          </div>
+          <div class="tx-amt ${t.type}">${t.type === 'expense' ? '-' : '+'}${fmt(t.amount)}</div>
+        </div>`;
+      }).join('');
+      return `<div class="date-group"><div class="date-header"><span>${dd}/${m}/${y}</span><span>${dayOut ? '-' + fmt(dayOut) : ''}</span></div><div class="card-list">${rows}</div></div>`;
+    }).join('');
+
+    // Load CapMoney photo stickers
+    filtered.filter(t => t.hasPhoto).forEach(t => {
+      getPhotoDB(t.id, url => {
+        const el = document.getElementById(`icon-${t.id}`);
+        if (el && url) {
+          el.innerHTML = `<img src="${url}" class="tx-sticker" alt="bill"/>`;
+          el.onclick = e => { e.stopPropagation(); document.getElementById('lightboxImg').src = url; document.getElementById('lightbox').classList.add('show'); };
+        }
+      });
+    });
+  }
+
+  // Stats
+  const statsEl = document.getElementById('statsContainer');
+  const expTxs = mTxs.filter(t => t.type === 'expense');
+  if (!expTxs.length) {
+    statsEl.innerHTML = '<div class="empty">Chưa có dữ liệu chi tiêu tháng này.</div>';
+  } else {
+    const byCat = {};
+    expTxs.forEach(t => byCat[t.cat] = (byCat[t.cat] || 0) + t.amount);
+    statsEl.innerHTML = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([cid, val]) => {
+      const c = getCat('expense', cid), pct = Math.round((val / exp) * 100);
+      return `<div class="stat-row"><div class="stat-top"><span>${c.icon} ${c.name} (${pct}%)</span><strong>${fmt(val)}</strong></div>
+        <div class="stat-bg"><div class="stat-fill" style="width:${pct}%"></div></div></div>`;
+    }).join('');
+  }
+}
+
+function getCat(type, id) {
+  return (CATS[type] || []).find(c => c.id === id) || { icon: '💸', name: 'Khác' };
+}
+
+function renderCats() {
+  document.getElementById('catGrid').innerHTML = CATS[curType].map(c =>
+    `<button type="button" class="cat-btn ${c.id === curCat ? 'active' : ''}" onclick="curCat='${c.id}';renderCats()">
+      <span style="font-size:20px">${c.icon}</span><span>${c.name}</span></button>`
+  ).join('');
+}
+
+function setType(t) {
+  curType = t;
+  document.getElementById('typeExpense').classList.toggle('active', t === 'expense');
+  document.getElementById('typeIncome').classList.toggle('active', t === 'income');
+  curCat = CATS[t][0].id;
+  renderCats();
+}
+
+function openAdd(prefill = null) {
+  editId = null; curPhotoData = null; qrData = prefill?.qr || null;
+  document.getElementById('txModalTitle').textContent = qrData ? 'Xác nhận chuyển khoản QR' : 'Ghi giao dịch mới';
+  setType(prefill?.type || 'expense');
+  document.getElementById('inpAmount').value = prefill?.amount || '';
+  document.getElementById('inpDate').value = todayStr();
+  document.getElementById('inpNote').value = prefill?.note || '';
+  document.getElementById('btnDeleteTx').style.display = 'none';
+  resetPhotoUI();
+
+  const qrBox = document.getElementById('qrPayBox');
+  const payBtn = document.getElementById('btnSaveAndPay');
+  if (qrData) {
+    qrBox.style.display = 'block';
+    payBtn.style.display = 'block';
+    document.getElementById('qrBankLabel').textContent = qrData.bankName;
+    document.getElementById('qrAccLabel').textContent = qrData.acc;
+    if (localStorage.getItem('nepcap_mybank')) document.getElementById('myBankApp').value = localStorage.getItem('nepcap_mybank');
+  } else {
+    qrBox.style.display = 'none';
+    payBtn.style.display = 'none';
+  }
+  document.getElementById('txModal').classList.add('show');
+}
+
+function openEdit(id) {
+  const t = txs.find(x => x.id === id); if (!t) return;
+  editId = id; qrData = null; curPhotoData = null;
+  document.getElementById('txModalTitle').textContent = 'Chỉnh sửa giao dịch';
+  setType(t.type); curCat = t.cat; renderCats();
+  document.getElementById('inpAmount').value = t.amount;
+  document.getElementById('inpDate').value = t.date;
+  document.getElementById('inpNote').value = t.note || '';
+  document.getElementById('qrPayBox').style.display = 'none';
+  document.getElementById('btnSaveAndPay').style.display = 'none';
+  document.getElementById('btnDeleteTx').style.display = 'block';
+  resetPhotoUI();
+  if (t.hasPhoto) {
+    getPhotoDB(t.id, url => { if (url) { curPhotoData = url; showPhotoUI(url); } });
+  }
+  document.getElementById('txModal').classList.add('show');
+}
+
+function saveTx() {
+  const amount = Number(document.getElementById('inpAmount').value);
+  if (!amount || amount <= 0) return alert('Vui lòng nhập số tiền hợp lệ!');
+  const item = {
+    id: editId || Date.now(),
+    type: curType, amount, cat: curCat,
+    date: document.getElementById('inpDate').value || todayStr(),
+    note: document.getElementById('inpNote').value.trim(),
+    hasPhoto: Boolean(curPhotoData),
+    isQR: Boolean(qrData || (editId && txs.find(x => x.id === editId)?.isQR))
+  };
+  if (editId) txs = txs.map(x => x.id === editId ? item : x);
+  else txs.push(item);
+
+  savePhotoDB(item.id, curPhotoData);
+  saveStorage();
+  closeModal('txModal');
+  render();
+  return item;
+}
+
+// Photo Compression + OCR (CapMoney)
+function resetPhotoUI() {
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('btnRemovePhoto').style.display = 'none';
+  document.getElementById('btnOCR').disabled = true;
+  document.getElementById('ocrStatus').textContent = '';
+  document.getElementById('receiptInput').value = '';
+}
+function showPhotoUI(url) {
+  const img = document.getElementById('photoPreview');
+  img.src = url; img.style.display = 'inline-block';
+  document.getElementById('btnRemovePhoto').style.display = 'inline-block';
+  document.getElementById('btnOCR').disabled = false;
+}
+document.getElementById('btnPickPhoto').onclick = () => document.getElementById('receiptInput').click();
+document.getElementById('btnRemovePhoto').onclick = () => { curPhotoData = null; resetPhotoUI(); };
+document.getElementById('receiptInput').onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 720, scale = Math.min(1, maxW / img.width);
+      const c = document.createElement('canvas');
+      c.width = img.width * scale; c.height = img.height * scale;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      curPhotoData = c.toDataURL('image/jpeg', 0.72);
+      showPhotoUI(curPhotoData);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+document.getElementById('btnOCR').onclick = async () => {
+  if (!curPhotoData) return;
+  const st = document.getElementById('ocrStatus');
+  st.textContent = '⏳ Đang tải bộ đọc hóa đơn & quét số tiền...';
+  try {
+    if (!window.Tesseract) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      });
+    }
+    const { data: { text } } = await Tesseract.recognize(curPhotoData, 'eng');
+    const lines = text.split('\n');
+    let best = 0;
+    const nums = [];
+    lines.forEach(line => {
+      const matches = line.match(/\d{1,3}(?:[.,]\d{3})+(?!\d)|\d{4,8}/g) || [];
+      matches.forEach(m => {
+        const v = Number(m.replace(/[.,]/g, ''));
+        if (v >= 1000 && v <= 200000000) {
+          nums.push({ v, priority: /total|tong|cong|thanh|tien|vnd/i.test(line) });
+        }
+      });
+    });
+    const pri = nums.filter(x => x.priority).sort((a, b) => b.v - a.v);
+    best = (pri[0] || nums.sort((a, b) => b.v - a.v)[0])?.v || 0;
+    if (best > 0) {
+      document.getElementById('inpAmount').value = best;
+      st.textContent = `✅ Đã nhận diện số tiền: ${fmt(best)} (hãy kiểm tra lại)`;
+    } else {
+      st.textContent = '⚠️ Không tìm thấy tổng tiền rõ ràng, bạn nhập tay giúp mình nhé.';
+    }
+  } catch {
+    st.textContent = '❌ Không đọc được ảnh, bạn vui lòng nhập tay.';
+  }
+};
+
+// VietQR EMVCo Parser + Scanner (Nếp Mode)
+function parseTLV(str) {
+  const out = {}; let i = 0;
+  while (i + 4 <= str.length) {
+    const id = str.slice(i, i + 2), len = parseInt(str.slice(i + 2, i + 4), 10);
+    if (isNaN(len) || len <= 0 || i + 4 + len > str.length) break;
+    out[id] = str.slice(i + 4, i + 4 + len);
+    i += 4 + len;
+  }
+  return out;
+}
+function decodeVietQR(raw) {
+  const top = parseTLV(raw);
+  if (!top['38']) return null;
+  const t38 = parseTLV(top['38']);
+  const t01 = t38['01'] ? parseTLV(t38['01']) : {};
+  const bin = t01['00'] || '', acc = t01['01'] || '';
+  if (!acc) return null;
+  const t62 = top['62'] ? parseTLV(top['62']) : {};
+  const bankInfo = BANKS[bin] || ['Ngân hàng (' + bin + ')', ''];
+  return {
+    bin, bankName: bankInfo[0], bankId: bankInfo[1], acc,
+    amount: top['54'] ? parseInt(top['54'], 10) : '',
+    note: t62['08'] || t62['05'] || ''
+  };
+}
+
+async function openQRScanner() {
+  document.getElementById('qrModal').classList.add('show');
+  document.getElementById('qrStatus').textContent = 'Đưa mã VietQR vào khung hoặc chọn ảnh từ thư viện';
+  try {
+    qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = document.getElementById('qrVideo');
+    v.srcObject = qrStream; await v.play();
+    const c = document.createElement('canvas'), ctx = c.getContext('2d');
+    const tick = () => {
+      if (v.readyState === v.HAVE_ENOUGH_DATA) {
+        c.width = v.videoWidth; c.height = v.videoHeight;
+        ctx.drawImage(v, 0, 0);
+        const code = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+        if (code) {
+          const parsed = decodeVietQR(code.data);
+          if (parsed) { closeQR(); return openQRPrefill(parsed); }
+        }
+      }
+      qrRaf = requestAnimationFrame(tick);
+    };
+    qrRaf = requestAnimationFrame(tick);
+  } catch {
+    document.getElementById('qrStatus').textContent = 'Không mở được camera. Hãy bấm "Chọn ảnh mã QR từ máy" bên dưới.';
+  }
+}
+function closeQR() {
+  if (qrRaf) cancelAnimationFrame(qrRaf);
+  if (qrStream) qrStream.getTracks().forEach(t => t.stop());
+  qrStream = null; closeModal('qrModal');
+}
+function openQRPrefill(p) {
+  openAdd({
+    type: 'expense', amount: p.amount,
+    note: p.note ? `${p.note} (CK ${p.bankName})` : `CK ${p.bankName} - ${p.acc}`,
+    qr: p
+  });
+}
+document.getElementById('qrFileInput').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+      const code = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      const parsed = code ? decodeVietQR(code.data) : null;
+      if (parsed) { closeQR(); openQRPrefill(parsed); }
+      else alert('Không tìm thấy mã VietQR hợp lệ trong ảnh này.');
+    };
+    img.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+};
+
+// Events
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function addAmt(v) { const el = document.getElementById('inpAmount'); el.value = (Number(el.value) || 0) + v; }
+function copyText(txt) { navigator.clipboard?.writeText(txt); alert('Đã copy: ' + txt); }
+
+document.getElementById('prevMonth').onclick = () => { curDate.setMonth(curDate.getMonth() - 1); render(); };
+document.getElementById('nextMonth').onclick = () => { curDate.setMonth(curDate.getMonth() + 1); render(); };
+document.getElementById('btnAdd').onclick = () => openAdd();
+document.getElementById('btnOpenQR').onclick = openQRScanner;
+document.getElementById('btnQuickPhoto').onclick = () => { openAdd(); setTimeout(() => document.getElementById('receiptInput').click(), 150); };
+document.getElementById('typeExpense').onclick = () => setType('expense');
+document.getElementById('typeIncome').onclick = () => setType('income');
+document.getElementById('btnSaveTx').onclick = saveTx;
+document.getElementById('btnSaveAndPay').onclick = () => {
+  const saved = saveTx();
+  if (!saved || !qrData) return;
+  const myApp = document.getElementById('myBankApp').value;
+  localStorage.setItem('nepcap_mybank', myApp);
+  const targetBank = qrData.bankId || qrData.bin;
+  const url = `https://dl.vietqr.io/pay?app=${myApp}&ba=${qrData.acc}@${targetBank}&am=${saved.amount}&tn=${encodeURIComponent(saved.note || 'Chuyen khoan')}`;
+  window.location.href = url;
+};
+document.getElementById('btnDeleteTx').onclick = () => {
+  if (!confirm('Xoá giao dịch này?')) return;
+  txs = txs.filter(x => x.id !== editId);
+  savePhotoDB(editId, null); saveStorage(); closeModal('txModal'); render();
+};
+document.getElementById('searchInput').oninput = render;
+document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab-btn[data-tab]').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); activeTab = b.dataset.tab;
+  document.getElementById('historyView').style.display = activeTab === 'history' ? 'block' : 'none';
+  document.getElementById('statsView').style.display = activeTab === 'stats' ? 'block' : 'none';
+});
+document.querySelectorAll('.pill').forEach(p => p.onclick = () => {
+  document.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+  p.classList.add('active'); filterType = p.dataset.filter; render();
+});
+document.getElementById('btnSettings').onclick = () => {
+  document.getElementById('inpBudget').value = budget || '';
+  document.getElementById('settingsModal').classList.add('show');
+};
+document.getElementById('btnSaveBudget').onclick = () => {
+  budget = Number(document.getElementById('inpBudget').value) || 0;
+  localStorage.setItem('nepcap_budget', budget); closeModal('settingsModal'); render();
+};
+document.getElementById('btnExportCSV').onclick = () => {
+  const rows = [['Ngay', 'Loai', 'Danh muc', 'So tien', 'Ghi chu']];
+  txs.forEach(t => rows.push([t.date, t.type === 'expense' ? 'Chi' : 'Thu', getCat(t.type, t.cat).name, t.amount, `"${(t.note || '').replace(/"/g, '""')}"`]));
+  const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'so-chi-tieu.csv'; a.click();
+};
+document.getElementById('btnBackupJSON').onclick = () => {
+  const blob = new Blob([JSON.stringify({ txs, budget })], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `nepcap-backup-${todayStr()}.json`; a.click();
+};
+document.getElementById('restoreInput').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      if (Array.isArray(d.txs)) { txs = d.txs; budget = Number(d.budget) || 0; saveStorage(); localStorage.setItem('nepcap_budget', budget); render(); alert('Khôi phục thành công!'); }
+    } catch { alert('File sao lưu không hợp lệ'); }
+  };
+  r.readAsText(f);
+};
+
+render();
+</script>
+</body>
+</html>
