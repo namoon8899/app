@@ -213,4 +213,12 @@
 <div class="bd" id="billM"><div class="sh">
   <div class="btw" style="margin-bottom:8px"><strong>Nhắc thanh toán hóa đơn</strong><button class="xbtn" onclick="clM('billM')">✕</button></div>
   <div class="fld"><span class="lbl">Tên hóa đơn</span><input class="inp" id="blName" placeholder="Tiền điện, Wifi..." /></div>
-  <div class="g2"><div class="fld"><span class="lbl">Số tiền</span><input class="i
+  <div class="g2"><div class="fld"><span class="lbl">Số tiền</span><input class="inp" id="blAmt" type="number" /></div><div class="fld"><span class="lbl">Ngày nhắc (1-31)</span><input class="inp" id="blDay" type="number" min="1" max="31" value="5" /></div></div>
+  <div class="fld"><span class="lbl">Danh mục</span><select id="blCat"></select></div>
+  <button class="btn bpri" onclick="saveBill()">Lưu nhắc nhở</button>
+</div></div>
+
+<div class="lb" id="lb" onclick="this.classList.remove('show')"><img id="lbI" /></div>
+<script src="app.js?v=3"></script>
+</body>
+</html>
